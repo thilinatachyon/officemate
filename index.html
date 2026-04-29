@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Office Cash Drawer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #f0f2f5; min-height: 100vh; padding: 32px 24px; }
+  .container { max-width: 960px; margin: auto; }
+  h1 { font-size: 28px; font-weight: 600; margin-bottom: 24px; color: #1a1a1a; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat { background: white; border-radius: 10px; padding: 20px 22px; border: 1px solid #e5e7eb; }
+  .stat label { font-size: 14px; color: #6b7280; display: block; margin-bottom: 6px; }
+  .stat .val { font-size: 28px; font-weight: 600; }
+  .green { color: #16a34a; }
+  .red   { color: #dc2626; }
+  .neutral { color: #1a1a1a; }
+
+  .card { background: white; border-radius: 10px; padding: 28px; border: 1px solid #e5e7eb; margin-bottom: 24px; }
+  .card-title { font-size: 15px; color: #6b7280; margin-bottom: 16px; }
+
+  .form-row { display: grid; gap: 8px; margin-bottom: 8px; }
+  .form-row.two { grid-template-columns: 1fr 130px; }
+  input[type=text], input[type=number], select {
+    width: 100%; padding: 13px 14px; border: 1px solid #d1d5db; border-radius: 8px;
+    font-size: 15px; color: #1a1a1a; background: white; outline: none;
+  }
+  input:focus, select:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.12); }
+  .err { font-size: 12px; color: #dc2626; margin-top: 6px; display: none; }
+
+  .btn { padding: 13px 20px; border-radius: 8px; border: 1px solid #d1d5db; background: white;
+         font-size: 15px; cursor: pointer; transition: background 0.15s; }
+  .btn:hover { background: #f3f4f6; }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .btn-primary { background: #6366f1; color: white; border-color: #6366f1; }
+  .btn-primary:hover { background: #4f46e5; }
+  .btn-danger { color: #dc2626; }
+
+  .toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .toolbar-left { font-size: 16px; font-weight: 500; color: #374151; }
+  .toolbar-left span { font-weight: 400; color: #9ca3af; }
+  .toolbar-right { display: flex; gap: 8px; }
+
+  .empty { text-align: center; padding: 2.5rem; color: #9ca3af; font-size: 14px;
+           border: 1.5px dashed #e5e7eb; border-radius: 10px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  thead tr { background: #f9fafb; border-bottom: 1px solid #e5e7eb; }
+  th { padding: 13px 16px; text-align: left; font-size: 13px; font-weight: 600;
+       color: #6b7280; text-transform: uppercase; letter-spacing: 0.04em; }
+  th.r, td.r { text-align: right; }
+  th.c, td.c { text-align: center; }
+  tbody tr { border-bottom: 1px solid #f3f4f6; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: #fafafa; }
+  td { padding: 13px 16px; color: #1a1a1a; word-break: break-word; }
+
+  .badge { display: inline-block; font-size: 13px; padding: 4px 12px; border-radius: 6px; font-weight: 500; }
+  .badge-income  { background: #dcfce7; color: #15803d; }
+  .badge-expense { background: #fee2e2; color: #b91c1c; }
+
+  .del-btn { background: none; border: none; cursor: pointer; color: #9ca3af; font-size: 16px;
+             padding: 2px 6px; border-radius: 4px; }
+  .del-btn:hover { color: #dc2626; background: #fee2e2; }
+
+  .table-wrap { background: white; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; }
+
+  @media (max-width: 480px) {
+    .stats { grid-template-columns: 1fr 1fr; }
+    .stats .stat:last-child { grid-column: span 2; }
+    .form-row.two { grid-template-columns: 1fr; }
+  }
+
+  /* PIN Modal */
+  .pin-overlay {
+    display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);
+    backdrop-filter:blur(4px);z-index:1000;align-items:center;justify-content:center;
+  }
+  .pin-overlay.active { display:flex; }
+  .pin-box {
+    background:white;border-radius:20px;padding:36px 32px;width:340px;max-width:90vw;
+    box-shadow:0 20px 60px rgba(0,0,0,0.2);text-align:center;animation:popIn 0.2s ease;
+  }
+  @keyframes popIn { from{transform:scale(0.85);opacity:0} to{transform:scale(1);opacity:1} }
+  .pin-icon { font-size:36px; margin-bottom:10px; }
+  .pin-title { font-size:18px;font-weight:700;color:#1a1a1a;margin-bottom:4px; }
+  .pin-sub { font-size:13px;color:#6b7280;margin-bottom:24px; }
+  .pin-dots { display:flex;justify-content:center;gap:12px;margin-bottom:24px; }
+  .pin-dot {
+    width:14px;height:14px;border-radius:50%;border:2px solid #d1d5db;
+    background:white;transition:all 0.2s;
+  }
+  .pin-dot.filled { background:#2563eb;border-color:#2563eb; }
+  .pin-keypad { display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px; }
+  .pin-key {
+    padding:16px 8px;border-radius:12px;border:1.5px solid #e5e7eb;background:white;
+    font-size:20px;font-weight:600;color:#1a1a1a;cursor:pointer;transition:all 0.15s;
+  }
+  .pin-key:hover { background:#eff6ff;border-color:#2563eb;color:#2563eb; }
+  .pin-key:active { transform:scale(0.94); }
+  .pin-key.zero { grid-column:2; }
+  .pin-key.del { background:#fff1f1;border-color:#fecaca;color:#dc2626;font-size:16px; }
+  .pin-key.del:hover { background:#fee2e2; }
+  .pin-err { font-size:13px;color:#dc2626;min-height:20px;margin-bottom:4px;font-weight:500; }
+  .pin-cancel { font-size:13px;color:#6b7280;cursor:pointer;margin-top:4px;text-decoration:underline; }
+  .pin-cancel:hover { color:#1a1a1a; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header style="background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 60%,#3b82f6 100%);border-radius:16px;padding:28px 32px;margin-bottom:28px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;box-shadow:0 4px 24px rgba(37,99,235,0.25);">
+    <div style="display:flex;align-items:center;gap:18px;">
+      <div style="width:58px;height:58px;background:rgba(255,255,255,0.15);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:30px;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,0.15);">💰</div>
+      <div>
+        <h1 style="color:white;font-size:26px;font-weight:800;letter-spacing:-0.02em;margin:0 0 4px;line-height:1.1;">Office Cash Drawer</h1>
+        <p style="color:rgba(255,255,255,0.6);font-size:13px;margin:0;font-weight:400;letter-spacing:0.02em;">Track income &amp; expenses in real time</p>
+      </div>
+    </div>
+    <div style="text-align:right;">
+      <div style="color:white;font-size:14px;font-weight:600;" id="header-date"></div>
+      <div style="color:rgba(255,255,255,0.7);font-size:13px;font-weight:500;margin-top:4px;font-variant-numeric:tabular-nums;" id="header-time"></div>
+      <div style="color:rgba(255,255,255,0.75);font-size:12px;font-style:italic;margin-top:8px;max-width:260px;line-height:1.5;text-align:right;" id="header-quote"></div>
+    </div>
+  </header>
+  <script>
+    const QUOTES = [
+      "☀️ Every day is a fresh start — make it count!",
+      "💪 Small steps every day lead to big results!",
+      "🌟 You are doing an amazing job, keep going!",
+      "🚀 Dream big, work hard, stay focused!",
+      "🎯 Accuracy today builds trust tomorrow!",
+      "🌈 A positive attitude changes everything!",
+      "🔥 Your energy is contagious — spread the good vibes!",
+      "✨ Excellence is not a skill, it's an attitude!",
+      "🎉 Celebrate small wins — they add up to big ones!",
+      "💡 Bright minds create bright futures!",
+      "🌺 Kindness costs nothing but means everything!",
+      "🏆 Champions keep playing until they get it right!",
+      "🤝 Teamwork makes the dream work!",
+      "💰 Managing money wisely is a superpower!",
+      "🌻 Grow through what you go through!",
+      "😊 Happiness is a choice — choose it daily!",
+      "⚡ You have the power to make today great!",
+      "🎵 Work hard in silence, let success make the noise!",
+      "🌍 One good deed can change someone's whole day!",
+      "💎 You are more valuable than you think!",
+      "🕊️ Peace of mind is the greatest wealth!",
+      "🌙 Rest, recharge, and rise stronger!",
+      "🦁 Courage is doing it even when you're afraid!",
+      "🍀 Good things are coming — stay patient!",
+      "🎨 Make your work a masterpiece every single day!",
+      "🌊 Go with the flow and trust the process!",
+      "🏅 Consistency beats perfection every time!",
+      "🦋 Change is beautiful — embrace it!",
+      "🌠 Shoot for the stars, even if you miss you'll land among them!",
+      "🤩 Be so good they can't ignore you!",
+      "💫 Your hard work is never wasted!",
+      "🎊 Today is a gift — that's why it's called the present!",
+      "🔑 The secret to success is getting started!",
+      "🌿 Growth happens outside your comfort zone!",
+      "😄 Smiling is the best productivity hack!",
+      "🏗️ Build something today you'll be proud of tomorrow!",
+      "🧠 A focused mind can move mountains!",
+      "🎸 Every expert was once a beginner!",
+      "🌅 New morning, new possibilities, new you!",
+      "💝 Pour your heart into everything you do!",
+      "🦅 Soar above challenges with grace!",
+      "🍋 When life gives you lemons, make lemonade!",
+      "🎯 Focus on progress, not perfection!",
+      "🌱 Plant seeds of greatness every day!",
+      "🔮 Your future is created by what you do today!",
+      "🏄 Ride the waves of life with a smile!",
+      "🧩 Every piece matters — including you!",
+      "🌞 Rise, shine, and make today amazing!",
+      "💸 Money managed well is freedom earned!",
+      "🎀 Be the reason someone smiles today!",
+      "💐 You look absolutely beautiful today — own it!",
+      "🌸 Your smile lights up the entire room!",
+      "👑 You are royalty — carry yourself like it!",
+      "🥰 You are so incredibly kind-hearted!",
+      "✨ You have such a wonderful energy about you!",
+      "💖 The world is a better place because you are in it!",
+      "🌟 You are too good — seriously, wow!",
+      "😍 Your presence makes everything brighter!",
+      "🦋 You are more beautiful than you realise!",
+      "💫 You are gifted in ways you haven't even discovered yet!",
+      "🌺 Your hard work makes you even more attractive!",
+      "🎀 You radiate warmth and joy wherever you go!",
+      "💅 You are stylish, smart, and simply stunning!",
+      "🌈 Your positivity is absolutely infectious!",
+      "🤗 A hug from you can fix any bad day!",
+      "🏅 You are one of a kind — never forget that!",
+      "💗 You have the biggest heart in the room!",
+      "🌻 People feel lucky to have you around!",
+      "🎉 You make ordinary days feel extraordinary!",
+      "🔥 You are on fire today — keep that energy up!",
+      "💎 You are rare, precious, and absolutely priceless!"
+    ];
+
+    let quoteIndex = Math.floor(Math.random() * QUOTES.length);
+
+    function updateQuote() {
+      const el = document.getElementById('header-quote');
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 0.8s ease';
+      setTimeout(() => {
+        quoteIndex = (quoteIndex + 1) % QUOTES.length;
+        el.textContent = QUOTES[quoteIndex];
+        el.style.opacity = '1';
+      }, 800);
+    }
+
+    function updateHeaderClock() {
+      const now = new Date();
+      document.getElementById('header-date').textContent = now.toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+      document.getElementById('header-time').textContent = now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});
+    }
+
+    // ── Auto CSV download at 5:20 PM daily ──
+    let lastAutoDownloadDate = localStorage.getItem('lastAutoDownload') || '';
+
+    function msUntilNext520PM() {
+      const now = new Date();
+      const target = new Date(now);
+      target.setHours(17, 20, 0, 0);
+      if (now >= target) target.setDate(target.getDate() + 1);
+      return target - now;
+    }
+
+    function showAutoDownloadToast() {
+      const toast = document.createElement('div');
+      toast.textContent = '📥 Daily report auto-downloaded at 5:20 PM';
+      toast.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#1e3a8a;color:white;padding:14px 24px;border-radius:12px;font-size:14px;font-weight:500;box-shadow:0 4px 20px rgba(0,0,0,0.2);z-index:9999;opacity:0;transition:opacity 0.4s ease;white-space:nowrap;';
+      document.body.appendChild(toast);
+      setTimeout(() => toast.style.opacity = '1', 50);
+      setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 500); }, 6000);
+    }
+
+    function autoDownloadCSV() {
+      const today = new Date().toDateString();
+      if (lastAutoDownloadDate === today) return;
+      if (transactions.length === 0) return;
+      lastAutoDownloadDate = today;
+      localStorage.setItem('lastAutoDownload', today);
+
+      let csv = 'Description,Type,Amount,Officer,Date & Time\n';
+      transactions.forEach(t => {
+        csv += `"${(t.desc||'').replace(/"/g,'""')}",${t.type},${fmt(t.amount)},"${t.officer||''}","${t.datetime||''}"\n`;
+      });
+      const income  = transactions.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+      const expense = transactions.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+      csv += `\nTotal Income,,${fmt(income)}\nTotal Expenses,,${fmt(expense)}\nBalance,,${fmt(income-expense)}\n`;
+
+      const d = new Date();
+      const dateStr = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+      a.download = 'cash_report_' + dateStr + '.csv';
+      a.click();
+      showAutoDownloadToast();
+
+      // Schedule next day's trigger
+      setTimeout(autoDownloadCSV, msUntilNext520PM());
+    }
+
+    // Init
+    document.getElementById('header-quote').textContent = QUOTES[quoteIndex];
+    updateHeaderClock();
+    setInterval(updateHeaderClock, 1000);
+    setInterval(updateQuote, 600000);
+
+    // Schedule first auto-download trigger
+    setTimeout(autoDownloadCSV, msUntilNext520PM());
+  </script>
+
+  <div class="stats">
+    <div class="stat">
+      <label>Total Income</label>
+      <div class="val green" id="stat-income">0.00</div>
+    </div>
+    <div class="stat">
+      <label>Total Expenses</label>
+      <div class="val red" id="stat-expense">0.00</div>
+    </div>
+    <div class="stat">
+      <label>Balance</label>
+      <div class="val neutral" id="stat-balance">0.00</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="card-title">New transaction</p>
+    <div class="form-row" style="grid-template-columns:1fr">
+      <select id="officer">
+        <option value="Ashinshala Wijesinghe" selected>Ashinshala Wijesinghe</option>
+        <option value="Gayan S. Kavirathne">Gayan S. Kavirathne</option>
+        <option value="Thilina S. Kavirathne">Thilina S. Kavirathne</option>
+        <option value="Thiran Sasanka">Thiran Sasanka</option>
+        <option value="Kaumini Alwis">Kaumini Alwis</option>
+      </select>
+    </div>
+    <div class="form-row two">
+      <input type="text" id="desc" placeholder="Description">
+      <select id="type">
+        <option value="income">Income</option>
+        <option value="expense">Expense</option>
+      </select>
+    </div>
+    <div class="form-row two">
+      <input type="number" id="amount" placeholder="Amount" min="0" step="0.01">
+      <button class="btn btn-primary" onclick="addTransaction()">Add</button>
+    </div>
+    <p class="err" id="err-msg">Please fill in all fields with a valid amount.</p>
+  </div>
+
+  <div class="toolbar">
+    <div class="toolbar-left">Transactions <span id="tx-count">(0)</span></div>
+    <div class="toolbar-right">
+      <button class="btn" id="btn-csv" onclick="downloadCSV()" disabled>Export CSV</button>
+      <button class="btn btn-danger" id="btn-clear" onclick="clearAll()" disabled>Clear all</button>
+    </div>
+  </div>
+
+  <div class="empty" id="empty-state">No transactions yet. Add one above.</div>
+
+  <div class="table-wrap" id="table-wrap" style="display:none">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:22%">Description</th>
+          <th style="width:12%" class="c">Type</th>
+          <th style="width:13%" class="r">Amount</th>
+          <th style="width:20%">Officer</th>
+          <th style="width:22%">Date &amp; Time</th>
+          <th style="width:11%" class="c">Remove</th>
+        </tr>
+      </thead>
+      <tbody id="list"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  let transactions = JSON.parse(localStorage.getItem('cashDrawerData') || '[]');
+
+  function save() {
+    localStorage.setItem('cashDrawerData', JSON.stringify(transactions));
+  }
+
+  function fmt(n) { return parseFloat(n).toFixed(2); }
+
+  const PINS = {
+    'Ashinshala Wijesinghe': '0',
+    'Gayan S. Kavirathne':   '1',
+    'Thilina S. Kavirathne': '2',
+    'Thiran Sasanka':        '3',
+    'Kaumini Alwis':         '4'
+  };
+
+  let pendingTx = null;
+  let pinInput  = '';
+
+  function addTransaction() {
+    const desc    = document.getElementById('desc').value.trim();
+    const type    = document.getElementById('type').value;
+    const officer = document.getElementById('officer').value;
+    const amount  = parseFloat(document.getElementById('amount').value);
+    const err     = document.getElementById('err-msg');
+
+    if (!desc || isNaN(amount) || amount <= 0) {
+      err.textContent = 'Please fill in all fields with a valid amount.';
+      err.style.display = 'block'; return;
+    }
+    if (type === 'expense') {
+      const balance = transactions.reduce((s, t) => t.type === 'income' ? s + t.amount : s - t.amount, 0);
+      if (amount > balance) {
+        err.textContent = 'Not enough cash! Current balance is ' + fmt(balance) + '.';
+        err.style.display = 'block'; return;
+      }
+    }
+    err.style.display = 'none';
+
+    const now = new Date();
+    const datetime = now.toLocaleString('en-GB', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:true });
+    pendingTx = { id: Date.now(), desc, type, amount, datetime, officer };
+    openPin(officer);
+  }
+
+  function openPin(officer) {
+    pinInput = '';
+    updatePinDots();
+    document.getElementById('pinTitle').textContent  = officer;
+    document.getElementById('pinSub').textContent    = 'Enter your PIN to confirm';
+    document.getElementById('pinErr').textContent    = '';
+    document.getElementById('pinOverlay').classList.add('active');
+  }
+
+  function pinPress(digit) {
+    if (pinInput.length >= 4) return;
+    pinInput += digit;
+    updatePinDots();
+    if (pinInput.length === 1) validatePin();
+  }
+
+  function pinDel() {
+    pinInput = pinInput.slice(0, -1);
+    updatePinDots();
+    document.getElementById('pinErr').textContent = '';
+  }
+
+  function updatePinDots() {
+    for (let i = 0; i < 4; i++) {
+      document.getElementById('d' + i).classList.toggle('filled', i < pinInput.length);
+    }
+  }
+
+  function validatePin() {
+    const officer = pendingTx.officer;
+    const correct = PINS[officer];
+    if (pinInput === correct) {
+      document.getElementById('pinOverlay').classList.remove('active');
+      transactions.push(pendingTx);
+      save();
+      document.getElementById('desc').value   = '';
+      document.getElementById('amount').value = '';
+      pendingTx  = null;
+      pinInput   = '';
+      render();
+    } else {
+      document.getElementById('pinErr').textContent = 'Incorrect PIN. Try again.';
+      pinInput = '';
+      updatePinDots();
+    }
+  }
+
+  function pinCancel() {
+    document.getElementById('pinOverlay').classList.remove('active');
+    pendingTx = null;
+    pinInput  = '';
+  }
+
+  document.addEventListener('keydown', function(e) {
+    const overlay = document.getElementById('pinOverlay');
+    if (!overlay.classList.contains('active')) return;
+    if (e.key >= '0' && e.key <= '9') {
+      pinPress(e.key);
+    } else if (e.key === 'Backspace') {
+      pinDel();
+    } else if (e.key === 'Escape') {
+      pinCancel();
+    }
+  });
+
+  function removeTransaction(id) {
+    if (!confirm('Delete this transaction? This cannot be undone.')) return;
+    transactions = transactions.filter(t => t.id !== id);
+    save();
+    render();
+  }
+
+  function clearAll() {
+    if (!confirm('Clear all transactions? This cannot be undone.')) return;
+    transactions = [];
+    save();
+    render();
+  }
+
+  function render() {
+    const list = document.getElementById('list');
+    list.innerHTML = '';
+    let income = 0, expense = 0;
+
+    transactions.forEach(t => {
+      income  += t.type === 'income'  ? t.amount : 0;
+      expense += t.type === 'expense' ? t.amount : 0;
+      list.innerHTML += `
+        <tr>
+          <td>${t.desc}</td>
+          <td class="c"><span class="badge badge-${t.type}">${t.type}</span></td>
+          <td class="r" style="font-weight:500;color:${t.type==='income'?'#16a34a':'#dc2626'}">${fmt(t.amount)}</td>
+          <td style="font-size:12px;color:#374151">${t.officer || '—'}</td>
+          <td style="font-size:12px;color:#6b7280">${t.datetime || '—'}</td>
+          <td class="c"><button class="del-btn" onclick="removeTransaction(${t.id})" title="Remove">✕</button></td>
+        </tr>`;
+    });
+
+    const balance = income - expense;
+    document.getElementById('stat-income').textContent  = fmt(income);
+    document.getElementById('stat-expense').textContent = fmt(expense);
+    const balEl = document.getElementById('stat-balance');
+    balEl.textContent = fmt(balance);
+    balEl.className = 'val ' + (balance > 0 ? 'green' : balance < 0 ? 'red' : 'neutral');
+
+    const has = transactions.length > 0;
+    document.getElementById('tx-count').textContent  = `(${transactions.length})`;
+    document.getElementById('empty-state').style.display  = has ? 'none'  : 'block';
+    document.getElementById('table-wrap').style.display   = has ? 'block' : 'none';
+    document.getElementById('btn-csv').disabled   = !has;
+    document.getElementById('btn-clear').disabled = !has;
+  }
+
+  function downloadCSV() {
+    if (!transactions.length) return;
+    let csv = 'Description,Type,Amount,Officer,Date & Time\n';
+    transactions.forEach(t => {
+      csv += `"${t.desc.replace(/"/g,'""')}",${t.type},${fmt(t.amount)},"${t.officer || ''} ","${t.datetime || ''}"\n`;
+    });
+    const income  = transactions.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+    const expense = transactions.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+    csv += `\nTotal Income,,${fmt(income)}\nTotal Expenses,,${fmt(expense)}\nBalance,,${fmt(income-expense)}\n`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+    a.download = 'cash_report.csv';
+    a.click();
+  }
+
+  render();
+</script>
+  <footer style="margin-top:40px;padding:24px 32px;background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 60%,#3b82f6 100%);border-radius:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;box-shadow:0 4px 24px rgba(37,99,235,0.25);">
+    <div style="display:flex;align-items:center;gap:16px;">
+      <div style="width:52px;height:52px;background:rgba(255,255,255,0.15);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;backdrop-filter:blur(4px);">💼</div>
+      <div>
+        <div style="color:white;font-size:22px;font-weight:800;letter-spacing:-0.01em;line-height:1.2;">Office Mate</div>
+        <div style="color:rgba(255,255,255,0.6);font-size:13px;margin-top:4px;font-weight:400;letter-spacing:0.02em;">Powering smarter office tools</div>
+      </div>
+    </div>
+    <div style="text-align:right;line-height:1.9;">
+      <div style="color:rgba(255,255,255,0.45);font-size:12px;">Developed by <span style="color:rgba(255,255,255,0.8);font-weight:600;">Skill Labs Technologies</span></div>
+      <div style="color:rgba(255,255,255,0.28);font-size:11px;">© 2025 · All rights reserved</div>
+    </div>
+  </footer>
+
+
+<!-- PIN Modal -->
+<div class="pin-overlay" id="pinOverlay">
+  <div class="pin-box">
+    <div class="pin-icon">🔐</div>
+    <div class="pin-title" id="pinTitle">Enter Your PIN</div>
+    <div class="pin-sub" id="pinSub">Verify identity to submit</div>
+    <div class="pin-dots" id="pinDots">
+      <div class="pin-dot" id="d0"></div>
+      <div class="pin-dot" id="d1"></div>
+      <div class="pin-dot" id="d2"></div>
+      <div class="pin-dot" id="d3"></div>
+    </div>
+    <div class="pin-err" id="pinErr"></div>
+    <div class="pin-keypad">
+      <button class="pin-key" onclick="pinPress('1')">1</button>
+      <button class="pin-key" onclick="pinPress('2')">2</button>
+      <button class="pin-key" onclick="pinPress('3')">3</button>
+      <button class="pin-key" onclick="pinPress('4')">4</button>
+      <button class="pin-key" onclick="pinPress('5')">5</button>
+      <button class="pin-key" onclick="pinPress('6')">6</button>
+      <button class="pin-key" onclick="pinPress('7')">7</button>
+      <button class="pin-key" onclick="pinPress('8')">8</button>
+      <button class="pin-key" onclick="pinPress('9')">9</button>
+      <button class="pin-key zero" onclick="pinPress('0')">0</button>
+      <button class="pin-key del" onclick="pinDel()">⌫</button>
+    </div>
+    <div class="pin-cancel" onclick="pinCancel()">Cancel</div>
+  </div>
+</div>
+
+</body>
+</html>
